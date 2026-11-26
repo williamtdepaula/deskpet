@@ -44,6 +44,23 @@ jobs:
           [void][Win.Gdi]::BitBlt($target, 0, 0, $area.Width, $area.Height, [Win.Gdi]::GetDC([IntPtr]::Zero), 0, 0, 0x40CC0020)
           $graphics.ReleaseHdc($target)
           $image.Save("$pwd/smoke/screen.png")
+          # Says which of the pet's windows exist and are showing, and whether Windows asks for quiet.
+          Add-Type -Namespace Win -Name Probe -MemberDefinition '
+            [StructLayout(LayoutKind.Sequential)] public struct Box { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string type, string title);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Box box);
+            [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);'
+          $state = 0
+          [void][Win.Probe]::SHQueryUserNotificationState([ref]$state)
+          $report = @("notification state: $state")
+          foreach ($name in 'pet-house', 'pet-body') {
+            $window = [Win.Probe]::FindWindow($null, $name)
+            $box = New-Object 'Win.Probe+Box'
+            [void][Win.Probe]::GetWindowRect($window, [ref]$box)
+            $report += "$name found=$($window -ne [IntPtr]::Zero) visible=$([Win.Probe]::IsWindowVisible($window)) at $($box.Left),$($box.Top),$($box.Right),$($box.Bottom)"
+          }
+          $report | Tee-Object smoke/windows.txt
           $running = @(Get-Process DeskPet -ErrorAction SilentlyContinue).Count
           $log = "$env:APPDATA/PetAssistente/app.log"
           if (Test-Path $log) { Copy-Item $log smoke/app.log; Get-Content $log }

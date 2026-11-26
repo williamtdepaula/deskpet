@@ -82,6 +82,7 @@ class WindowsAdaptersTest {
     fun readsTheNotificationState() {
         assertEquals(QuietReason.FULLSCREEN_APP, quietReason(3))
         assertNull(quietReason(5))
+        assertNull(quietReason(6))
     }
 
     @Test

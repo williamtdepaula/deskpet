@@ -76,10 +76,12 @@ class WindowsScreenSensor : ScreenSensor {
     }
 }
 
-/** From the values of `QUERY_USER_NOTIFICATION_STATE`. */
+/**
+ * From the values of `QUERY_USER_NOTIFICATION_STATE`. "Quiet time" (6) is left out: it only covers the first hour
+ * of a new account, when the pet should be seen.
+ */
 internal fun quietReason(state: Int): QuietReason? = when (state) {
     2, 3, 7 -> QuietReason.FULLSCREEN_APP
     4 -> QuietReason.SCREEN_SHARING
-    6 -> QuietReason.DO_NOT_DISTURB
     else -> null
 }
