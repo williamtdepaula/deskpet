@@ -35,9 +35,14 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-          # The pet's windows are layered, which a plain screen copy leaves out.
-          $copy = [System.Drawing.CopyPixelOperation]'SourceCopy, CaptureBlt'
-          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $area.Size, $copy)
+          # The pet's windows are layered: only a BitBlt with CAPTUREBLT includes them.
+          Add-Type -Namespace Win -Name Gdi -MemberDefinition '
+            [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr window);
+            [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int sx, int sy, uint operation);'
+          $graphics = [System.Drawing.Graphics]::FromImage($image)
+          $target = $graphics.GetHdc()
+          [void][Win.Gdi]::BitBlt($target, 0, 0, $area.Width, $area.Height, [Win.Gdi]::GetDC([IntPtr]::Zero), 0, 0, 0x40CC0020)
+          $graphics.ReleaseHdc($target)
           $image.Save("$pwd/smoke/screen.png")
           $running = @(Get-Process DeskPet -ErrorAction SilentlyContinue).Count
           $log = "$env:APPDATA/PetAssistente/app.log"

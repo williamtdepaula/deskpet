@@ -53,7 +53,7 @@ Top row: idle, walk, run and each pet's signature move (peck, sniff, stalk). Bot
 
 ## Install
 
-The chat uses your own Claude subscription through the Claude Code CLI, so install it and log in once (run `claude` in a terminal). The pet itself, and the quick commands, work without it.
+If the `claude` command is found when the app starts, the assistant comes **on**; otherwise it is **just a pet**: no chat, voice or commands. You can switch it under "Inteligência artificial" in Settings, and your choice is kept. The only option today is **Claude**, which uses your own Claude subscription through the CLI, so install it and log in once (run `claude` in a terminal).
 
 The installers are **not code-signed**, so the system warns you the first time.
 
@@ -99,9 +99,9 @@ The Windows version is new. It is built and tested automatically (unit tests and
 | Hold `⌥ Space` (macOS) | listens while you hold it |
 | `⌥ P` while it talks | pauses and resumes the speech |
 
-Settings let you pick the species, name, size (1x, 2x, 3x), voice, shortcuts, Claude model, your city (for weather) and whether it starts with the computer.
+Settings let you pick the species, name, AI (none or Claude), size (1x, 2x, 3x), voice, shortcuts, Claude model, your city (for weather) and whether it starts with the computer (on by default on macOS; you can turn it off there).
 
-These commands are handled locally, without using your Claude quota:
+With the assistant on, these commands are handled locally, without using your Claude quota:
 
 | Say | Result |
 |---|---|
@@ -113,6 +113,7 @@ These commands are handled locally, without using your Claude quota:
 
 ## Privacy and safety
 
+- The AI can be **turned off** in Settings; then no message goes to any AI.
 - Claude runs with **every tool disabled**. It can only *propose* an action; the app checks it and executes it.
 - File operations always ask for confirmation, only work inside your user folder, and send removed or replaced files to the Trash / Recycle Bin.
 - Typing detection (macOS) only counts key presses, never which keys.

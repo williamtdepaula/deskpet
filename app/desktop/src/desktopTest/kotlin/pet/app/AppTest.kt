@@ -3,7 +3,10 @@ package pet.app
 import androidx.compose.ui.input.key.Key
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
+import pet.domain.AiProvider
+import pet.domain.ExecutableLocator
 import pet.domain.TextToSpeech
 import pet.domain.WeatherReport
 import pet.domain.WeatherService
@@ -131,6 +134,31 @@ class SettingsViewModelTest {
             this.enabled = enabled
             return true
         }
+    }
+
+    @Test
+    fun openAtLoginIsOnByDefaultAndStaysOffOnceTurnedOff() = runBlocking {
+        applyOpenAtLoginDefault(repository, login)
+        assertEquals(true, login.enabled)
+        login.setEnabled(false)
+        applyOpenAtLoginDefault(repository, login)
+        assertEquals(false, login.enabled)
+    }
+
+    @Test
+    fun claudeStartsOnOnlyWhenInstalledAndNothingWasPicked() = runBlocking {
+        var path: String? = null
+        val locator = object : ExecutableLocator {
+            override suspend fun find(name: String) = path
+        }
+        applyAiDefault(repository, locator)
+        assertEquals(AiProvider.NONE, repository.settings.value.aiProvider)
+        path = "/bin/claude"
+        applyAiDefault(repository, locator)
+        assertEquals(AiProvider.CLAUDE_CODE, repository.settings.value.aiProvider)
+        repository.update { it.copy(aiProvider = AiProvider.NONE) }
+        applyAiDefault(repository, locator)
+        assertEquals(AiProvider.NONE, repository.settings.value.aiProvider)
     }
 
     @Test

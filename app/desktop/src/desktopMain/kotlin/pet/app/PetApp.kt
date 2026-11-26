@@ -39,6 +39,7 @@ import pet.domain.InputSensor
 import pet.domain.OverlayWindowStyler
 import pet.domain.PetRuntime
 import pet.domain.ScreenSensor
+import pet.domain.Settings
 import pet.domain.SettingsRepository
 import pet.feature.chat.ChatActions
 import pet.feature.chat.ChatPanel
@@ -103,7 +104,7 @@ private fun HotkeyListener(deps: Dependencies) {
         )
         // While a new combination is being recorded the current ones must reach the settings window.
         combine(deps.settings.settings, deps.settingsScreen.recording) { settings, recording ->
-            settings.hotkey.takeIf { recording == null }
+            settings.hotkey.takeIf { recording == null && settings.assistantEnabled }
         }.distinctUntilChanged().collectLatest { hotkey ->
             if (hotkey != null) deps.hotkeys.events(hotkey).collect(pushToTalk::handle)
         }
@@ -290,12 +291,14 @@ private fun ChatWindows(deps: Dependencies) {
 
 @Composable
 private fun MenuWindow(deps: Dependencies, quit: () -> Unit) {
-    val entries = remember {
+    val talk = remember {
+        MenuEntry("Conversar") {
+            deps.app.closeMenu()
+            deps.chat.openPanel()
+        }
+    }
+    val others = remember {
         listOf(
-            MenuEntry("Conversar") {
-                deps.app.closeMenu()
-                deps.chat.openPanel()
-            },
             MenuEntry("Dar comida", deps.app::feed),
             MenuEntry("Jogar bolinha", deps.app::throwToy),
             MenuEntry("Brincar de pega-pega", deps.app::play),
@@ -305,9 +308,10 @@ private fun MenuWindow(deps: Dependencies, quit: () -> Unit) {
             MenuEntry("Sair", quit),
         )
     }
+    fun entries(settings: Settings) = if (settings.assistantEnabled) listOf(talk) + others else others
     val bounds = remember {
-        deps.app.state.map { it.menuAt }.distinctUntilChanged().map { at ->
-            val height = entries.size * MENU_ITEM_HEIGHT + MENU_PADDING * 2
+        combine(deps.app.state.map { it.menuAt }, deps.settings.settings) { at, settings ->
+            val height = entries(settings).size * MENU_ITEM_HEIGHT + MENU_PADDING * 2
             visible(at?.let { menuBounds(it, MENU_WIDTH, height, deps.screen.visibleArea()) })
         }
     }
@@ -324,7 +328,10 @@ private fun MenuWindow(deps: Dependencies, quit: () -> Unit) {
                     if (it.key == Key.Escape) deps.app.closeMenu()
                     false
                 },
-            ) { ContextMenu(entries) }
+            ) {
+                val settings by deps.settings.settings.collectAsState()
+                ContextMenu(entries(settings))
+            }
         }
     }
 }
@@ -343,7 +350,7 @@ private fun ApplicationScope.MenuBar(deps: Dependencies, quit: () -> Unit) {
         if (quiet && !app.paused) {
             Item("Voltar do modo quieto", onClick = deps.app::endQuiet)
         } else {
-            Item("Conversar", onClick = deps.chat::openPanel)
+            if (settings.assistantEnabled) Item("Conversar", onClick = deps.chat::openPanel)
             Item("Dar comida", onClick = deps.app::feed)
             Item("Jogar bolinha", onClick = deps.app::throwToy)
             Item("Brincar de pega-pega", onClick = deps.app::play)

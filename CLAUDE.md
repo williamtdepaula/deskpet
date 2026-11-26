@@ -56,6 +56,7 @@ Fluxo principal: `DefaultPetRuntime` (`:core:pet`) é o dono do pet vivo. Um tim
 
 ### Cérebro
 
+- A IA é opcional (`Settings.aiProvider`, padrão `NONE`; `applyAiDefault` liga o Claude ao abrir se o comando existir e nada tiver sido escolhido; na UI ele se chama "Claude"). Sem ela o app é só o pet: `ChatViewModel` não abre chat nem microfone, o atalho de falar não é registrado, "Conversar" some dos menus e `ClaudeCodeBrain` devolve `null`. Um provedor novo é um valor em `AiProvider` mais um `Brain` que confere se é o escolhido.
 - `BrainChain` é uma chain of responsibility: `Brain.handle(request): Result?`, `null` = passa adiante. Ordem: `QuickCommandBrain` (regex determinístico, ex. "abrir <app>" → `open -a`) → `ClaudeCodeBrain`.
 - `ClaudeCodeBrain` roda `claude -p --output-format json --safe-mode --tools ""` pelo `ProcessRunner` (fakeável), com o texto via stdin e sem credenciais de API no ambiente (usa a assinatura). Confira flags com `claude --help`.
 - O Claude **não tem ferramentas**: ele só propõe uma `action` no JSON. `DefaultConversationUseCase` é o único portão (ação destrutiva vira `NeedsConfirmation`) e `MacActionExecutor` limita arquivos à pasta pessoal e manda substituídos ao Lixo. Mantenha essa separação.

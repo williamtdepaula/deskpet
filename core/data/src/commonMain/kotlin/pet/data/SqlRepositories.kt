@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pet.data.db.PetDatabase
+import pet.domain.AiProvider
 import pet.domain.BehaviorId
 import pet.domain.ChatMessage
 import pet.domain.ChatRepository
@@ -168,9 +169,12 @@ class SqlSettingsRepository(
             voiceName = stored["voiceName"] ?: defaults.voiceName,
             specialEventsFrequency = stored["specialEvents"]?.toDoubleOrNull() ?: defaults.specialEventsFrequency,
             autoQuiet = stored["autoQuiet"]?.toBooleanStrictOrNull() ?: defaults.autoQuiet,
+            aiProvider = AiProvider.entries.find { it.name == stored["aiProvider"] } ?: defaults.aiProvider,
+            aiProviderDecided = stored["aiProviderDecided"]?.toBooleanStrictOrNull() ?: defaults.aiProviderDecided,
             claudeModel = stored["claudeModel"] ?: defaults.claudeModel,
             forgetHistory = stored["forgetHistory"]?.toBooleanStrictOrNull() ?: defaults.forgetHistory,
             city = stored["city"] ?: defaults.city,
+            openAtLoginApplied = stored["openAtLoginApplied"]?.toBooleanStrictOrNull() ?: defaults.openAtLoginApplied,
         )
     }
 
@@ -187,9 +191,12 @@ class SqlSettingsRepository(
             "voiceName" to settings.voiceName,
             "specialEvents" to settings.specialEventsFrequency.toString(),
             "autoQuiet" to settings.autoQuiet.toString(),
+            "aiProvider" to settings.aiProvider.name,
+            "aiProviderDecided" to settings.aiProviderDecided.toString(),
             "claudeModel" to settings.claudeModel,
             "forgetHistory" to settings.forgetHistory.toString(),
             "city" to settings.city,
+            "openAtLoginApplied" to settings.openAtLoginApplied.toString(),
         ).forEach { (key, value) -> database.petQueries.saveSetting(key, value) }
     }
 }

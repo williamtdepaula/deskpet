@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import pet.domain.AiProvider
 import pet.domain.AssistantAction
 import pet.domain.Brain
 import pet.domain.BrainRequest
@@ -38,9 +39,10 @@ class ClaudeCodeBrain(
 ) : Brain {
     override val id = "claude"
 
-    override suspend fun handle(request: BrainRequest): BrainResult {
+    override suspend fun handle(request: BrainRequest): BrainResult? {
+        if (settings.settings.value.aiProvider != AiProvider.CLAUDE_CODE) return null
         val claude = locator.find("claude")
-            ?: return BrainResult.Failed("Não encontrei o Claude Code. Instale-o e faça login rodando `claude`.")
+            ?: return BrainResult.Failed("Não encontrei o Claude. Instale-o e faça login rodando `claude`.")
         val now = (weather.report() as? WeatherReport.Available)?.weather?.describe()
         val output = processes.run(
             ProcessRequest(

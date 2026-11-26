@@ -2,6 +2,7 @@ package pet.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import pet.domain.AiProvider
 import pet.domain.BehaviorId
 import pet.domain.ChatMessage
 import pet.domain.Clock
@@ -49,12 +50,17 @@ class RepositoriesTest {
     @Test
     fun settingsPersist() = runTest {
         val custom = Hotkey(setOf(HotkeyModifier.CONTROL, HotkeyModifier.SHIFT), HotkeyKey.K)
+        assertEquals(AiProvider.NONE, SqlSettingsRepository(database, Dispatchers.Unconfined).settings.value.aiProvider)
+        SqlSettingsRepository(database, Dispatchers.Unconfined).update {
+            it.copy(aiProvider = AiProvider.CLAUDE_CODE)
+        }
         SqlSettingsRepository(database, Dispatchers.Unconfined).update {
             it.copy(species = SpeciesId.CAT, scale = 1, hotkey = custom, pauseHotkey = Hotkey(emptySet(), HotkeyKey.F6))
         }
         val reloaded = SqlSettingsRepository(database, Dispatchers.Unconfined).settings.value
         assertEquals(SpeciesId.CAT to 1, reloaded.species to reloaded.scale)
         assertEquals(custom, reloaded.hotkey)
+        assertEquals(AiProvider.CLAUDE_CODE, reloaded.aiProvider)
         assertEquals("F6", reloaded.pauseHotkey.label)
     }
 

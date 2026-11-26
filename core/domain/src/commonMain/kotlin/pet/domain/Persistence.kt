@@ -14,6 +14,9 @@ data class RequestLogEntry(
 
 enum class Corner { LEFT, RIGHT }
 
+/** The AI behind the assistant. [NONE] leaves only the pet: no chat, no voice, no commands. */
+enum class AiProvider { NONE, CLAUDE_CODE }
+
 data class Settings(
     val species: SpeciesId = SpeciesId.DUCK,
     val petName: String = "Bolota",
@@ -31,12 +34,20 @@ data class Settings(
     val animalSounds: Boolean = true,
     val specialEventsFrequency: Double = 0.5,
     val autoQuiet: Boolean = true,
+    /** Starts on when its command is found on the computer, unless the user has already picked. */
+    val aiProvider: AiProvider = AiProvider.NONE,
     val claudeModel: String = "haiku",
     /** Each message goes to the brain on its own, without the earlier ones, which saves tokens. */
     val forgetHistory: Boolean = false,
     /** Where to check the weather, as "City" or "City, State". Blank turns the weather off. */
     val city: String = "",
-)
+    /** Opening at login is switched on once; after that only the user changes it. */
+    val openAtLoginApplied: Boolean = false,
+    /** Set once [aiProvider] was picked, by the user or by finding the AI installed; it is not changed by itself again. */
+    val aiProviderDecided: Boolean = false,
+) {
+    val assistantEnabled: Boolean get() = aiProvider != AiProvider.NONE
+}
 
 val SIZE_LEVELS = 1..3
 

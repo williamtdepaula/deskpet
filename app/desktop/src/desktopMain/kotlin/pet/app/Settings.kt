@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import pet.domain.AiProvider
 import pet.domain.Corner
 import pet.domain.Hotkey
 import pet.domain.InputSensor
@@ -159,6 +161,9 @@ fun SettingsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        HorizontalDivider()
+        Assistant(settings, voices, onPreviewVoice, recorder, onChange)
+        HorizontalDivider()
         OutlinedTextField(
             value = city,
             onValueChange = { text ->
@@ -177,29 +182,12 @@ fun SettingsScreen(
                 "deixe em branco para desligar.",
             fontSize = 12.sp,
         )
-        Toggle("Falar as respostas em voz alta", settings.voiceEnabled) { on -> onChange { it.copy(voiceEnabled = on) } }
         Toggle("Sons do bicho durante o dia", settings.animalSounds) { on -> onChange { it.copy(animalSounds = on) } }
-        Options("Voz (clique para ouvir)", listOf("") + voices, settings.voiceName, ::voiceLabel) { choice ->
-            onChange { it.copy(voiceName = choice) }
-            onPreviewVoice(choice)
-        }
-        Text(
-            if (isWindows) {
-                "Para falar em português, instale uma voz em Configurações → Hora e idioma → Fala → " +
-                    "Adicionar vozes → Português (Brasil). Depois reabra esta janela."
-            } else {
-                "Para vozes mais naturais, baixe uma versão Premium ou Aprimorada em Ajustes do Sistema → " +
-                    "Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes → Português (Brasil). " +
-                    "Depois reabra esta janela."
-            },
-            fontSize = 12.sp,
-        )
         Options("Tamanho", SIZE_LEVELS.toList(), settings.scale, { "${it}x" }) { choice -> onChange { it.copy(scale = choice) } }
         Options("Canto da casinha", Corner.entries, settings.homeCorner, { if (it == Corner.LEFT) "Esquerdo" else "Direito" }) {
                 choice ->
             onChange { it.copy(homeCorner = choice) }
         }
-        Hotkeys(settings, recorder, onChange)
         Toggle("Modo quieto automático (tela cheia, Não Perturbe, compartilhamento)", settings.autoQuiet) { on ->
             onChange { it.copy(autoQuiet = on) }
         }
@@ -212,28 +200,79 @@ fun SettingsScreen(
                 onValueChange = { value -> onChange { it.copy(specialEventsFrequency = value.toDouble()) } },
             )
         }
-        Options("Modelo do Claude", listOf("haiku", "sonnet", "opus", ""), settings.claudeModel, { it.ifEmpty { "padrão" } }) {
-                choice ->
-            onChange { it.copy(claudeModel = choice) }
+        if (isWindows) {
+            Text("No Windows o pet ainda não percebe digitação.", fontSize = 12.sp)
+        } else if (typingPermission == PermissionStatus.DENIED) {
+            Text("Sem permissão para perceber digitação: o pet não vai te assistir digitar.", fontSize = 12.sp)
+        } else {
+            Text("Digitação: o pet só conta quantas teclas foram pressionadas, nunca quais.", fontSize = 12.sp)
         }
-        Toggle("Não guardar histórico", settings.forgetHistory) { on -> onChange { it.copy(forgetHistory = on) } }
-        Text(
-            "Ligado, o Claude recebe só a mensagem atual, sem as anteriores, e gasta menos tokens. " +
-                "As conversas continuam salvas no app.",
-            fontSize = 12.sp,
-        )
-        Text(
-            if (isWindows) {
-                "No Windows o pet ainda não percebe digitação nem ouve voz. No atalho, ⌥ é a tecla Alt."
-            } else if (typingPermission == PermissionStatus.DENIED) {
-                "Sem permissão para perceber digitação: o pet não vai te assistir digitar."
-            } else {
-                "Digitação: o pet só conta quantas teclas foram pressionadas, nunca quais. " +
-                    "Para falar com ele, o macOS pede acesso ao Microfone e ao Reconhecimento de Fala."
-            },
-            fontSize = 12.sp,
-        )
     }
+}
+
+/** Everything that only makes sense with an AI stays hidden until one is picked. */
+@Composable
+private fun Assistant(
+    settings: Settings,
+    voices: List<String>,
+    onPreviewVoice: (String) -> Unit,
+    recorder: HotkeyRecorder,
+    onChange: ((Settings) -> Settings) -> Unit,
+) {
+    Options("Inteligência artificial", AiProvider.entries, settings.aiProvider, ::providerLabel) { choice ->
+        // A shortcut left waiting for keys would keep waiting after its field is gone.
+        if (choice == AiProvider.NONE) recorder.onCancel()
+        onChange { it.copy(aiProvider = choice, aiProviderDecided = true) }
+    }
+    if (!settings.assistantEnabled) {
+        Text("Sem IA, ele é só um pet: não tem conversa, voz nem comandos.", fontSize = 12.sp)
+        return
+    }
+    Text(
+        "Usa o Claude instalado neste computador (comando claude -p) com a sua conta. " +
+            "Instale-o e faça login rodando claude no terminal. Cada pergunta conta no limite do seu plano.",
+        fontSize = 12.sp,
+    )
+    Options("Modelo do Claude", listOf("haiku", "sonnet", "opus", ""), settings.claudeModel, { it.ifEmpty { "padrão" } }) {
+            choice ->
+        onChange { it.copy(claudeModel = choice) }
+    }
+    Toggle("Não guardar histórico", settings.forgetHistory) { on -> onChange { it.copy(forgetHistory = on) } }
+    Text(
+        "Ligado, o Claude recebe só a mensagem atual, sem as anteriores, e gasta menos tokens. " +
+            "As conversas continuam salvas no app.",
+        fontSize = 12.sp,
+    )
+    Toggle("Falar as respostas em voz alta", settings.voiceEnabled) { on -> onChange { it.copy(voiceEnabled = on) } }
+    Options("Voz (clique para ouvir)", listOf("") + voices, settings.voiceName, ::voiceLabel) { choice ->
+        onChange { it.copy(voiceName = choice) }
+        onPreviewVoice(choice)
+    }
+    Text(
+        if (isWindows) {
+            "Para falar em português, instale uma voz em Configurações → Hora e idioma → Fala → " +
+                "Adicionar vozes → Português (Brasil). Depois reabra esta janela."
+        } else {
+            "Para vozes mais naturais, baixe uma versão Premium ou Aprimorada em Ajustes do Sistema → " +
+                "Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes → Português (Brasil). " +
+                "Depois reabra esta janela."
+        },
+        fontSize = 12.sp,
+    )
+    Hotkeys(settings, recorder, onChange)
+    Text(
+        if (isWindows) {
+            "No Windows o pet ainda não ouve voz. No atalho, ⌥ é a tecla Alt."
+        } else {
+            "Para falar com ele, o macOS pede acesso ao Microfone e ao Reconhecimento de Fala."
+        },
+        fontSize = 12.sp,
+    )
+}
+
+private fun providerLabel(provider: AiProvider) = when (provider) {
+    AiProvider.NONE -> "Nenhuma (só o pet)"
+    AiProvider.CLAUDE_CODE -> "Claude"
 }
 
 private fun voiceLabel(voice: String) =

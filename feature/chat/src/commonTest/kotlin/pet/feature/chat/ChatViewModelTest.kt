@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import pet.domain.AiProvider
 import pet.domain.Animation
 import pet.domain.AssistantAction
 import pet.domain.BehaviorId
@@ -120,7 +121,7 @@ private class FakePet : PetRuntime {
 }
 
 private class FakeSettings : SettingsRepository {
-    override val settings = MutableStateFlow(Settings())
+    override val settings = MutableStateFlow(Settings(aiProvider = AiProvider.CLAUDE_CODE))
     override suspend fun update(transform: (Settings) -> Settings) {
         settings.value = transform(settings.value)
     }
@@ -172,6 +173,38 @@ class ChatViewModelTest {
     private fun viewModel() = ChatViewModel(conversation, speech, voice, pet, settings, sounds, chats)
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
+
+    @Test
+    fun withoutAnAiTheChatAndTheMicrophoneStayClosed() = test {
+        settings.update { it.copy(aiProvider = AiProvider.NONE) }
+        val chat = viewModel()
+        chat.togglePanel()
+        chat.startListening()
+        chat.onInput("oi")
+        chat.submit()
+        advanceUntilIdle()
+        assertEquals(false, chat.state.value.panelOpen)
+        assertEquals(false, chat.state.value.listening)
+        assertTrue(chat.state.value.messages.isEmpty())
+        assertTrue(conversation.sent.isEmpty())
+    }
+
+    @Test
+    fun turningTheAiOffPutsTheAssistantAway() = test {
+        val chat = viewModel()
+        chat.openPanel()
+        chat.onInput("oi")
+        chat.submit()
+        runCurrent()
+        settings.update { it.copy(aiProvider = AiProvider.NONE) }
+        advanceUntilIdle()
+        val state = chat.state.value
+        assertEquals(false, state.panelOpen)
+        assertEquals(false, state.thinking)
+        assertEquals(false, state.speaking)
+        assertNull(state.bubble)
+        assertEquals(PetInput.Conversation(ConversationPhase.IDLE), pet.inputs.last())
+    }
 
     @Test
     fun submittingShowsTheReplyAndSpeaksIt() = test {

@@ -19,6 +19,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import pet.domain.ChatMessage
 import pet.domain.ChatSession
 import pet.domain.Timestamp
+import pet.domain.AiProvider
 import pet.domain.Animation
 import pet.domain.Effect
 import pet.domain.MODEL_SHRINK
@@ -87,6 +88,13 @@ class ScreenshotTest {
             Box { SpeechBubble(Bubble("Oi! Estou com um pouco de fome, mas posso ajudar sim…", true), {}, {}, speaking = true) }
         }
         render("settings", 520, 720) { Surface { SettingsScreen(Settings(), PermissionStatus.GRANTED, listOf("Luciana", "Eddy (Portuguese (Brazil))")) {} } }
+        render("settings-ai", 520, 1400) {
+            Surface {
+                SettingsScreen(
+                    Settings(aiProvider = AiProvider.CLAUDE_CODE), PermissionStatus.GRANTED, listOf("Luciana"),
+                ) {}
+            }
+        }
         render("debug", 760, 760) { Surface { DebugScreen(assets) } }
     }
 }

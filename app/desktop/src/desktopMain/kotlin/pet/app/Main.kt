@@ -1,6 +1,9 @@
 package pet.app
 
 import androidx.compose.ui.window.application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import java.io.File
 import java.io.FileOutputStream
@@ -22,6 +25,10 @@ fun main(arguments: Array<String>) {
     if (System.console() == null) logToFile(directories.log)
 
     val koin = startKoin { modules(appModules(directories)) }.koin
+    // Before the UI, so the settings window already shows the result.
+    if (!isWindows) runBlocking { applyOpenAtLoginDefault(koin.get(), koin.get()) }
+    // Searching may have to ask the shell, so the pet does not wait for it.
+    koin.get<CoroutineScope>().launch { applyAiDefault(koin.get(), koin.get()) }
     if ("--debug" in arguments) koin.get<AppViewModel>().showDebug(true)
     application { PetApp(koin) }
 }

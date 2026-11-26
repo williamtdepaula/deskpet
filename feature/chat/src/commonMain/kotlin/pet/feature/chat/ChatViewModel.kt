@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -99,6 +100,12 @@ class ChatViewModel(
             pet.snapshot.map { it.quiet }.distinctUntilChanged().collect { quiet -> if (quiet) hush() }
         }
         viewModelScope.launch {
+            // Turning the AI off puts away everything the assistant had going on.
+            settings.settings.map { it.assistantEnabled }.distinctUntilChanged().drop(1).collect { enabled ->
+                if (!enabled) dismissAssistant()
+            }
+        }
+        viewModelScope.launch {
             val sessions = chats.sessions()
             val latest = sessions.firstOrNull()
             val messages = latest?.let { chats.messages(it.id) }.orEmpty()
@@ -124,7 +131,7 @@ class ChatViewModel(
     }
 
     fun openPanel() {
-        if (isQuiet()) return
+        if (isQuiet() || !assistantEnabled()) return
         dismissBubble()
         mutableState.update { it.copy(panelOpen = true) }
         if (!isBusy()) rest()
@@ -202,7 +209,7 @@ class ChatViewModel(
     fun toggleMicrophone() = if (state.value.listening) stopListening() else startListening()
 
     fun startListening() {
-        if (isQuiet() || state.value.listening || state.value.thinking) return
+        if (isQuiet() || !assistantEnabled() || state.value.listening || state.value.thinking) return
         stopTalking()
         dismissBubble()
         // Talking never opens the panel: the pet shows it is listening and answers in a bubble.
@@ -246,7 +253,7 @@ class ChatViewModel(
 
     private fun send(text: String, source: InputSource) {
         val request = text.trim()
-        if (request.isEmpty() || state.value.thinking) return
+        if (request.isEmpty() || state.value.thinking || !assistantEnabled()) return
         stopTalking()
         dismissBubble()
         mutableState.update {
@@ -387,6 +394,15 @@ class ChatViewModel(
     }
 
     private fun isQuiet() = pet.snapshot.value.quiet
+
+    private fun assistantEnabled() = settings.settings.value.assistantEnabled
+
+    /** An answer still on its way is dropped, which also ends the process asking for it. */
+    private fun dismissAssistant() {
+        thinking?.cancel()
+        mutableState.update { it.copy(thinking = false, pending = null, input = "") }
+        hush()
+    }
 
     private fun cancelListening() {
         if (!state.value.listening) return

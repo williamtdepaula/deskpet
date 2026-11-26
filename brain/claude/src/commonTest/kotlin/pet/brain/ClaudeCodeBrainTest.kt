@@ -3,6 +3,7 @@ package pet.brain
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import pet.domain.ChatMessage
+import pet.domain.AiProvider
 import pet.domain.AssistantAction
 import pet.domain.BrainRequest
 import pet.domain.BrainResult
@@ -27,10 +28,13 @@ import pet.domain.WeatherService
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 private class FakeRunner(var output: ProcessOutput) : ProcessRunner {
     lateinit var request: ProcessRequest
+    val called get() = ::request.isInitialized
     override suspend fun run(request: ProcessRequest): ProcessOutput {
         this.request = request
         return output
@@ -45,13 +49,14 @@ private fun envelope(result: String, isError: Boolean = false): ProcessOutput {
 class ClaudeCodeBrainTest {
     private val runner = FakeRunner(envelope("""{"reply":"Oi!","mood_hint":"excited","speak":false,"action":null}"""))
     private var installed = true
+    private val configured = MutableStateFlow(Settings(aiProvider = AiProvider.CLAUDE_CODE, claudeModel = "haiku"))
     private val brain = ClaudeCodeBrain(
         processes = runner,
         locator = object : ExecutableLocator {
             override suspend fun find(name: String) = if (installed) "/bin/$name" else null
         },
         settings = object : SettingsRepository {
-            override val settings = MutableStateFlow(Settings(claudeModel = "haiku"))
+            override val settings = configured
             override suspend fun update(transform: (Settings) -> Settings) = Unit
         },
         workingDirectory = "/tmp/pet",
@@ -71,6 +76,13 @@ class ClaudeCodeBrainTest {
         Persona("Bolota", SpeciesId.CAT, Mood.GRUMPY),
         listOf(Memory(1, "gosta de café", emptySet(), Timestamp(0))),
     )
+
+    @Test
+    fun neverRunsClaudeUnlessItIsTheChosenAi() = runTest {
+        configured.value = Settings()
+        assertNull(brain.handle(request))
+        assertFalse(runner.called)
+    }
 
     @Test
     fun parsesTheStructuredReply() = runTest {
@@ -129,6 +141,6 @@ class ClaudeCodeBrainTest {
         runner.output = ProcessOutput(-1, "", "", timedOut = true)
         assertContains(assertIs<BrainResult.Failed>(brain.handle(request)).reason, "demorou")
         installed = false
-        assertContains(assertIs<BrainResult.Failed>(brain.handle(request)).reason, "Claude Code")
+        assertContains(assertIs<BrainResult.Failed>(brain.handle(request)).reason, "Não encontrei o Claude")
     }
 }
