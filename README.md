@@ -6,9 +6,11 @@
 
 <img src="docs/gifs/hero.gif" alt="A duck walking, a happy shih tzu under the sun and a cat being petted" width="576">
 
-### [⬇️ Download for macOS (Apple Silicon)](https://github.com/williamtdepaula/deskpet/raw/main/DeskPet-macOS-arm64.dmg)
+### [⬇️ Download for macOS (Apple Silicon)](https://github.com/williamtdepaula/deskpet/releases/latest/download/DeskPet-macOS-arm64.dmg)
 
-### [⬇️ Download for Windows (x64, beta)](https://github.com/williamtdepaula/deskpet/raw/main/DeskPet-Windows-x64.msi)
+### [⬇️ Download for Windows (x64, beta)](https://github.com/williamtdepaula/deskpet/releases/latest/download/DeskPet-Windows-x64.msi)
+
+Version **1.0.0** · [all releases](https://github.com/williamtdepaula/deskpet/releases)
 
 </div>
 
@@ -75,7 +77,7 @@ The app has no Dock icon. Look for the pet's icon in the menu bar.
 2. Open **DeskPet** from the Start menu and look for its icon in the system tray.
 3. For the chat, use the **native** Claude Code installer (it provides `claude.exe`). The `claude.cmd` wrapper from npm is not used, for safety.
 
-The Windows version is new. It is built and tested automatically (unit tests and a launch check), but has had no hands-on testing yet.
+The Windows version is new. It is built and tested automatically (unit tests, plus a launch check where the pet shows up on screen), but chat, voice, shortcuts and sounds have had no hands-on testing yet.
 
 | Feature | macOS | Windows |
 |---|:---:|:---:|
