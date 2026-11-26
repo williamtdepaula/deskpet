@@ -1,0 +1,14 @@
+CREATE TABLE chat_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    from_user INTEGER NOT NULL,
+    content TEXT NOT NULL
+);
+
+CREATE INDEX chat_messages_session ON chat_messages(session_id);

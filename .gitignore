@@ -1,0 +1,20 @@
+.gradle/
+.kotlin/
+build/
+*.log
+.DS_Store
+local.properties
+__pycache__/
+
+# Secrets never go to the repository
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+
+# Third-party originals; only the trimmed sounds used by the app are published
+tools/sounds_originais/
+.claude/

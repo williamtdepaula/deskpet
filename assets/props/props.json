@@ -1,0 +1,68 @@
+{
+  "duck_house": {
+    "file": "duck_house.png",
+    "width": 48,
+    "height": 40,
+    "anchor": "bottom-center"
+  },
+  "dog_house": {
+    "file": "dog_house.png",
+    "width": 48,
+    "height": 40,
+    "anchor": "bottom-center"
+  },
+  "cat_house": {
+    "file": "cat_house.png",
+    "width": 48,
+    "height": 40,
+    "anchor": "bottom-center"
+  },
+  "duck_food": {
+    "file": "duck_food.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "dog_food": {
+    "file": "dog_food.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "cat_food": {
+    "file": "cat_food.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "dog_bowl": {
+    "file": "dog_bowl.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "cat_bowl": {
+    "file": "cat_bowl.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "dog_toy": {
+    "file": "dog_toy.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "cat_toy": {
+    "file": "cat_toy.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  },
+  "duck_toy": {
+    "file": "duck_toy.png",
+    "width": 16,
+    "height": 16,
+    "anchor": "bottom-center"
+  }
+}

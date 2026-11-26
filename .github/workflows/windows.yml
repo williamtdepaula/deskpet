@@ -1,0 +1,52 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md", "docs/**", "*.dmg", "*.msi"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test
+        run: ./gradlew.bat desktopTest -x :platform:macos:desktopTest --console=plain
+      - name: Package
+        run: ./gradlew.bat :app:desktop:packageMsi :app:desktop:createDistributable --console=plain
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $app = Start-Process -PassThru app/desktop/build/compose/binaries/main/app/DeskPet/DeskPet.exe
+          Start-Sleep -Seconds 25
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save("$pwd/smoke/screen.png")
+          $running = @(Get-Process DeskPet -ErrorAction SilentlyContinue).Count
+          $log = "$env:APPDATA/PetAssistente/app.log"
+          if (Test-Path $log) { Copy-Item $log smoke/app.log; Get-Content $log }
+          if ($running -eq 0) { throw "DeskPet did not stay open" }
+          Stop-Process -Name DeskPet -Force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: smoke/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskPet-windows
+          path: app/desktop/build/compose/binaries/main/msi/*.msi

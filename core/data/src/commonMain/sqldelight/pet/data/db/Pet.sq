@@ -1,0 +1,98 @@
+CREATE TABLE memories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    content TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE pet_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    hunger REAL NOT NULL,
+    energy REAL NOT NULL,
+    affection REAL NOT NULL,
+    amusement REAL NOT NULL,
+    mood TEXT NOT NULL,
+    mood_since INTEGER NOT NULL,
+    mood_pressure TEXT NOT NULL,
+    last_interaction_at INTEGER NOT NULL,
+    last_simulated_at INTEGER NOT NULL,
+    cooldowns TEXT NOT NULL
+);
+
+CREATE TABLE request_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    brain_id TEXT,
+    action TEXT,
+    success INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE settings (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+
+CREATE TABLE chat_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    from_user INTEGER NOT NULL,
+    content TEXT NOT NULL
+);
+
+CREATE INDEX chat_messages_session ON chat_messages(session_id);
+
+insertMemory:
+INSERT INTO memories (content, tags, created_at) VALUES (?, ?, ?);
+
+allMemories:
+SELECT * FROM memories ORDER BY created_at DESC;
+
+savePetState:
+INSERT OR REPLACE INTO pet_state VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+petState:
+SELECT * FROM pet_state WHERE id = 1;
+
+insertRequest:
+INSERT INTO request_log (text, brain_id, action, success, created_at) VALUES (?, ?, ?, ?, ?);
+
+allRequests:
+SELECT * FROM request_log ORDER BY id;
+
+saveSetting:
+INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?);
+
+allSettings:
+SELECT * FROM settings;
+
+insertSession:
+INSERT INTO chat_sessions(title, updated_at) VALUES (?, ?);
+
+lastInsertedId:
+SELECT last_insert_rowid();
+
+allSessions:
+SELECT * FROM chat_sessions ORDER BY updated_at DESC, id DESC;
+
+touchSession:
+UPDATE chat_sessions SET updated_at = ? WHERE id = ?;
+
+deleteSession:
+DELETE FROM chat_sessions WHERE id = ?;
+
+insertMessage:
+INSERT INTO chat_messages(session_id, from_user, content) VALUES (?, ?, ?);
+
+sessionMessages:
+SELECT * FROM chat_messages WHERE session_id = ? ORDER BY id;
+
+deleteSessionMessages:
+DELETE FROM chat_messages WHERE session_id = ?;

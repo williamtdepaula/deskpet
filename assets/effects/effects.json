@@ -1,0 +1,91 @@
+{
+  "frameWidth": 32,
+  "frameHeight": 24,
+  "anchor": "Desenhe com o canto superior esquerdo em (petX, petY - 20) na escala do sprite (32x32).",
+  "effects": {
+    "rain": {
+      "row": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "storm": {
+      "row": 1,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "sun": {
+      "row": 2,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "hearts": {
+      "row": 3,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "smoke": {
+      "row": 4,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "zzz": {
+      "row": 5,
+      "frames": 4,
+      "fps": 2,
+      "loop": true
+    },
+    "sparkles": {
+      "row": 6,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "question": {
+      "row": 7,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "exclaim": {
+      "row": 8,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "anger": {
+      "row": 9,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "think": {
+      "row": 10,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "waves": {
+      "row": 11,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "bubble": {
+      "row": 12,
+      "frames": 4,
+      "fps": 2,
+      "loop": true
+    },
+    "sweat": {
+      "row": 13,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}
