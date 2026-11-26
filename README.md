@@ -4,7 +4,7 @@
 
 **A pixel-art virtual pet that lives on your desktop and doubles as your personal assistant.**
 
-Made by **Oxi**
+Made by **William Tristão de Paula**
 
 <img src="docs/gifs/hero.gif" alt="A duck walking, a happy shih tzu under the sun and a cat being petted" width="576">
 
