@@ -27,13 +27,17 @@ jobs:
       - name: Smoke test
         shell: pwsh
         run: |
+          # Clears the runner's console from the screenshot.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
           $app = Start-Process -PassThru app/desktop/build/compose/binaries/main/app/DeskPet/DeskPet.exe
           Start-Sleep -Seconds 25
           New-Item -ItemType Directory -Force smoke | Out-Null
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          # The pet's windows are layered, which a plain screen copy leaves out.
+          $copy = [System.Drawing.CopyPixelOperation]'SourceCopy, CaptureBlt'
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $area.Size, $copy)
           $image.Save("$pwd/smoke/screen.png")
           $running = @(Get-Process DeskPet -ErrorAction SilentlyContinue).Count
           $log = "$env:APPDATA/PetAssistente/app.log"
