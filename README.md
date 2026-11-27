@@ -12,7 +12,7 @@ Made by **William Tristão de Paula**
 
 ### [⬇️ Download for Windows (x64, beta)](https://github.com/williamtdepaula/deskpet/releases/latest/download/DeskPet-Windows-x64.msi)
 
-Version **1.0.0** · [all releases](https://github.com/williamtdepaula/deskpet/releases)
+Version **1.0.1** · [all releases](https://github.com/williamtdepaula/deskpet/releases)
 
 </div>
 
