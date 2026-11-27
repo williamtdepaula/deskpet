@@ -24,7 +24,7 @@ Version **1.0.0** · [all releases](https://github.com/williamtdepaula/deskpet/r
 - **Has needs and moods.** Hunger, energy and fun change over time (also while the app is closed), and the mood shows in animations and effects.
 - **Answers you.** Click the pet to chat. On macOS you can also hold `⌥ Space` and talk, and it replies out loud.
 - **Gets things done.** It opens apps and websites, remembers what you tell it, tells the time and the weather, and proposes file operations that only run after you confirm them.
-- **Stays out of the way.** Quiet mode hides everything and silences it during fullscreen apps and meetings.
+- **Stays out of the way.** Quiet mode mutes its sounds, automatically during fullscreen apps and meetings. Pause/hide turns it off completely.
 
 ## Meet the pets
 
@@ -89,7 +89,7 @@ The Windows version is new. It is built and tested automatically (unit tests, pl
 | Global shortcuts (`⌥` is `Alt` on Windows) | ✅ | ✅ (beta) |
 | Voice input | ✅ | ❌ |
 | Reacting to your typing | ✅ | ❌ |
-| Automatic quiet mode | ✅ | ✅ (beta) |
+| Automatic quiet mode (mute) | ✅ | ✅ (beta) |
 
 ## How to use
 

@@ -315,11 +315,11 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun quietModeClosesTheChatAndKeepsItClosed() = test {
+    fun pausingClosesTheChatAndKeepsItClosed() = test {
         val chat = viewModel()
         chat.openPanel()
         runCurrent()
-        pet.snapshot.value = pet.snapshot.value.copy(quiet = true)
+        pet.snapshot.value = pet.snapshot.value.copy(paused = true)
         runCurrent()
         assertEquals(false, chat.state.value.panelOpen)
         chat.togglePanel()
@@ -329,12 +329,42 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun anAnswerArrivingInQuietModeIsNeitherShownNorHeard() = test {
+    fun anAnswerArrivingInQuietModeIsShownButNotHeard() = test {
+        conversation.result = BrainResult.Reply("Quack! Oi!")
+        pet.snapshot.value = pet.snapshot.value.copy(quiet = true)
+        val chat = viewModel()
+        chat.onInput("oi")
+        chat.submit()
+        runCurrent()
+        assertEquals("Quack! Oi!", chat.state.value.bubble?.preview)
+        advanceUntilIdle()
+        assertTrue(voice.spoken.isEmpty())
+        assertTrue(sounds.played.isEmpty())
+    }
+
+    @Test
+    fun quietModeCutsOffTheSpeechAndLeavesTheChatOpen() = test {
+        conversation.result = BrainResult.Reply("Oi!")
+        voice.finishing = CompletableDeferred()
+        val chat = viewModel()
+        chat.openPanel()
+        chat.onInput("oi")
+        chat.submit()
+        runCurrent()
+        assertTrue(chat.state.value.speaking)
+        pet.snapshot.value = pet.snapshot.value.copy(quiet = true)
+        runCurrent()
+        assertEquals(false, chat.state.value.speaking)
+        assertTrue(chat.state.value.panelOpen)
+    }
+
+    @Test
+    fun anAnswerArrivingWhilePausedIsNeitherShownNorHeard() = test {
         conversation.result = BrainResult.Reply("Quack! Oi!")
         val chat = viewModel()
         chat.onInput("oi")
         chat.submit()
-        pet.snapshot.value = pet.snapshot.value.copy(quiet = true)
+        pet.snapshot.value = pet.snapshot.value.copy(paused = true)
         advanceUntilIdle()
         assertEquals("Quack! Oi!", chat.state.value.messages.last().text)
         assertNull(chat.state.value.bubble)

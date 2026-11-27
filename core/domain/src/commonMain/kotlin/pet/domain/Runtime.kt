@@ -20,7 +20,10 @@ data class PetSnapshot(
     val groundY: Double,
     val foodY: Double = groundY,
     val foodX: Double? = null,
+    /** Nothing makes a sound; everything else carries on. */
     val quiet: Boolean = false,
+    /** Paused and hidden: nothing works until the pet is started again. */
+    val paused: Boolean = false,
     val isMoving: Boolean = false,
     /** Bottom centre of the toy on screen, wherever it is; null when none is out. */
     val toy: Point? = null,
@@ -35,7 +38,7 @@ sealed interface PetInput {
     data object Feed : PetInput
     data object GoHome : PetInput
     data class CallTo(val point: Point?) : PetInput
-    /** Stays quiet until [EndQuiet]. */
+    /** Mutes every sound until [EndQuiet]. */
     data object StartQuiet : PetInput
     data object EndQuiet : PetInput
     /** A burst of chasing the pointer around. */

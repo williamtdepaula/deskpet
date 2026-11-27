@@ -73,12 +73,19 @@ class AppViewModelTest {
     }
 
     @Test
-    fun quietModeClosesEveryWindowAndOpensNone() {
+    fun pausingClosesEveryWindowAndOpensNone() {
         viewModel.showSettings(true)
-        pet.snapshot.value = pet.snapshot.value.copy(quiet = true)
+        viewModel.setPaused(true)
         viewModel.showDebug(true)
         viewModel.openMenu(Point(0.0, 0.0))
-        assertEquals(AppUiState(), viewModel.state.value)
+        assertEquals(AppUiState(paused = true), viewModel.state.value)
+    }
+
+    @Test
+    fun quietModeLeavesWindowsAlone() {
+        pet.snapshot.value = pet.snapshot.value.copy(quiet = true)
+        viewModel.showSettings(true)
+        assertEquals(AppUiState(settingsOpen = true), viewModel.state.value)
     }
 
     @Test

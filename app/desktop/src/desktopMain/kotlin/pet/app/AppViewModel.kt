@@ -5,8 +5,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pet.domain.PetInput
@@ -28,14 +26,6 @@ class AppViewModel(private val pet: PetRuntime, private val scope: CoroutineScop
     private val mutableState = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = mutableState.asStateFlow()
 
-    init {
-        scope.launch {
-            pet.snapshot.map { it.quiet }.distinctUntilChanged().collect { quiet ->
-                if (quiet) mutableState.update { it.copy(settingsOpen = false, debugOpen = false, menuAt = null, hovered = null) }
-            }
-        }
-    }
-
     fun feed() = act(PetInput.Feed)
     fun call() = act(PetInput.CallTo(null))
     fun goHome() = act(PetInput.GoHome)
@@ -46,18 +36,19 @@ class AppViewModel(private val pet: PetRuntime, private val scope: CoroutineScop
 
     fun setPaused(paused: Boolean) {
         if (paused == state.value.paused) return
-        mutableState.update { it.copy(paused = paused, menuAt = null) }
+        // Pausing takes every window away; coming back starts with none open.
+        mutableState.update { AppUiState(paused = paused) }
         if (paused) scope.launch { pet.stop() } else pet.start()
     }
 
-    fun hover(target: HoverTarget) = unlessQuiet { it.copy(hovered = target) }
+    fun hover(target: HoverTarget) = unlessPaused { it.copy(hovered = target) }
     /** Ignored when the pointer has already moved on to something else. */
     fun unhover(target: HoverTarget) = mutableState.update { if (it.hovered == target) it.copy(hovered = null) else it }
 
-    fun openMenu(at: Point) = unlessQuiet { it.copy(menuAt = at) }
+    fun openMenu(at: Point) = unlessPaused { it.copy(menuAt = at) }
     fun closeMenu() = mutableState.update { it.copy(menuAt = null) }
-    fun showSettings(open: Boolean) = unlessQuiet { it.copy(settingsOpen = open, menuAt = null) }
-    fun showDebug(open: Boolean) = unlessQuiet { it.copy(debugOpen = open) }
+    fun showSettings(open: Boolean) = unlessPaused { it.copy(settingsOpen = open, menuAt = null) }
+    fun showDebug(open: Boolean) = unlessPaused { it.copy(debugOpen = open) }
 
     fun quit(exit: () -> Unit) {
         scope.launch {
@@ -69,8 +60,8 @@ class AppViewModel(private val pet: PetRuntime, private val scope: CoroutineScop
         }
     }
 
-    private fun unlessQuiet(change: (AppUiState) -> AppUiState) {
-        if (!pet.snapshot.value.quiet) mutableState.update(change)
+    private fun unlessPaused(change: (AppUiState) -> AppUiState) {
+        if (!state.value.paused) mutableState.update(change)
     }
 
     private fun act(input: PetInput) {

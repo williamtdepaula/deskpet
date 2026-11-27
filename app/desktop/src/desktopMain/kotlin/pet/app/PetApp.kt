@@ -103,8 +103,9 @@ private fun HotkeyListener(deps: Dependencies) {
             onHoldEnd = deps.chat::stopListening,
         )
         // While a new combination is being recorded the current ones must reach the settings window.
-        combine(deps.settings.settings, deps.settingsScreen.recording) { settings, recording ->
-            settings.hotkey.takeIf { recording == null && settings.assistantEnabled }
+        val pausedFlow = deps.app.state.map { it.paused }
+        combine(deps.settings.settings, deps.settingsScreen.recording, pausedFlow) { settings, recording, paused ->
+            settings.hotkey.takeIf { recording == null && settings.assistantEnabled && !paused }
         }.distinctUntilChanged().collectLatest { hotkey ->
             if (hotkey != null) deps.hotkeys.events(hotkey).collect(pushToTalk::handle)
         }
@@ -129,7 +130,7 @@ private fun PetOverlays(deps: Dependencies) {
     val house = remember {
         combine(deps.runtime.snapshot, deps.app.state) { pet, app ->
             val bounds = propBounds(pet.homeX, pet.groundY, 48, 40, pet.scale)
-            visible(bounds.takeUnless { app.paused || pet.quiet })
+            visible(bounds.takeUnless { app.paused })
         }
     }
     OverlayWindow("pet-house", 0, deps.styler, house) {
@@ -144,7 +145,7 @@ private fun PetOverlays(deps: Dependencies) {
     }
     val food = remember {
         combine(deps.runtime.snapshot, deps.app.state) { pet, app ->
-            val x = pet.foodX.takeUnless { app.paused || pet.quiet }
+            val x = pet.foodX.takeUnless { app.paused }
             visible(x?.let { propBounds(it, pet.foodY, 16, 16, pet.scale) })
         }
     }
@@ -155,7 +156,7 @@ private fun PetOverlays(deps: Dependencies) {
     val body = remember {
         combine(deps.runtime.snapshot, deps.app.state) { pet, app ->
             val bounds = petBounds(pet, deps.assets.pet(pet.species).meta)
-            visible(bounds.takeUnless { app.paused || pet.quiet })
+            visible(bounds.takeUnless { app.paused })
         }
     }
     OverlayWindow("pet-body", 2, deps.styler, body) {
@@ -165,7 +166,7 @@ private fun PetOverlays(deps: Dependencies) {
     }
     val toy = remember {
         combine(deps.runtime.snapshot, deps.app.state) { pet, app ->
-            val at = pet.toy.takeUnless { app.paused || pet.quiet }
+            val at = pet.toy.takeUnless { app.paused }
             visible(at?.let { propBounds(it.x, it.y, 16, 16, pet.scale) })
         }
     }
@@ -197,7 +198,7 @@ private fun MoodWindow(deps: Dependencies) {
     val tag = remember {
         combine(deps.runtime.snapshot, deps.app.state, deps.chat.state) { pet, app, chat ->
             // A speech bubble takes the same spot and comes first.
-            val target = app.hovered.takeUnless { app.paused || pet.quiet || chat.bubble != null }
+            val target = app.hovered.takeUnless { app.paused || chat.bubble != null }
             visible(
                 target?.let {
                     val anchor = hoverBounds(it, pet, deps.assets)
@@ -219,7 +220,7 @@ private fun ChatWindows(deps: Dependencies) {
     val bubble = remember {
         combine(deps.runtime.snapshot, deps.chat.state, bubbleSize) { pet, chat, size ->
             val anchor = petBounds(pet, deps.assets.pet(pet.species).meta)
-            val shown = chat.bubble.takeUnless { pet.quiet }
+            val shown = chat.bubble.takeUnless { pet.paused }
             visible(shown?.let { bubbleBounds(anchor, size.width, size.height, deps.screen.visibleArea()) })
         }
     }
@@ -303,12 +304,18 @@ private fun MenuWindow(deps: Dependencies, quit: () -> Unit) {
             MenuEntry("Jogar bolinha", deps.app::throwToy),
             MenuEntry("Brincar de pega-pega", deps.app::play),
             MenuEntry("Ir para a casinha", deps.app::goHome),
-            MenuEntry("Modo quieto", deps.app::startQuiet),
-            MenuEntry("Configurações") { deps.app.showSettings(true) },
-            MenuEntry("Sair", quit),
         )
     }
-    fun entries(settings: Settings) = if (settings.assistantEnabled) listOf(talk) + others else others
+    val mute = remember { MenuEntry("Modo quieto (sem sons)", deps.app::startQuiet) }
+    val unmute = remember { MenuEntry("Ligar os sons", deps.app::endQuiet) }
+    val last = remember {
+        listOf(MenuEntry("Configurações") { deps.app.showSettings(true) }, MenuEntry("Sair", quit))
+    }
+    fun entries(settings: Settings): List<MenuEntry> {
+        val sound = if (deps.runtime.snapshot.value.quiet) unmute else mute
+        val common = others + sound + last
+        return if (settings.assistantEnabled) listOf(talk) + common else common
+    }
     val bounds = remember {
         combine(deps.app.state.map { it.menuAt }, deps.settings.settings) { at, settings ->
             val height = entries(settings).size * MENU_ITEM_HEIGHT + MENU_PADDING * 2
@@ -330,7 +337,9 @@ private fun MenuWindow(deps: Dependencies, quit: () -> Unit) {
                 },
             ) {
                 val settings by deps.settings.settings.collectAsState()
-                ContextMenu(entries(settings))
+                // Read again on each opening, so the sound entry matches the current mode.
+                val app by deps.app.state.collectAsState()
+                ContextMenu(remember(settings, app.menuAt) { entries(settings) })
             }
         }
     }
@@ -346,9 +355,9 @@ private fun ApplicationScope.MenuBar(deps: Dependencies, quit: () -> Unit) {
     val quietFlow = remember { deps.runtime.snapshot.map { it.quiet }.distinctUntilChanged() }
     val quiet by quietFlow.collectAsState(deps.runtime.snapshot.value.quiet)
     Tray(icon = icon, tooltip = settings.petName) {
-        // In quiet mode nothing else works, so coming back is all that is offered.
-        if (quiet && !app.paused) {
-            Item("Voltar do modo quieto", onClick = deps.app::endQuiet)
+        // While paused nothing else works, so coming back is all that is offered.
+        if (app.paused) {
+            CheckboxItem("Pausar/ocultar", checked = true, onCheckedChange = deps.app::setPaused)
         } else {
             if (settings.assistantEnabled) Item("Conversar", onClick = deps.chat::openPanel)
             Item("Dar comida", onClick = deps.app::feed)
@@ -357,8 +366,10 @@ private fun ApplicationScope.MenuBar(deps: Dependencies, quit: () -> Unit) {
             Item("Chamar pet", onClick = deps.app::call)
             Item("Mandar para a casinha", onClick = deps.app::goHome)
             Separator()
-            Item("Modo quieto", onClick = deps.app::startQuiet)
-            CheckboxItem("Pausar/ocultar", checked = app.paused, onCheckedChange = deps.app::setPaused)
+            CheckboxItem("Modo quieto (sem sons)", checked = quiet) { on ->
+                if (on) deps.app.startQuiet() else deps.app.endQuiet()
+            }
+            CheckboxItem("Pausar/ocultar", checked = false, onCheckedChange = deps.app::setPaused)
             Separator()
             Item("Configurações…") { deps.app.showSettings(true) }
             Item("Tela de debug") { deps.app.showDebug(true) }

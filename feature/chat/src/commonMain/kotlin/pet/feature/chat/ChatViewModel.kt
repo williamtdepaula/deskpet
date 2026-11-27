@@ -91,13 +91,18 @@ class ChatViewModel(
     private var listening: Job? = null
     private var thinking: Job? = null
     private var talking: Job? = null
+    /** The animal's own sound while an answer plays it, so muting can cut it short. */
+    private var calling: Job? = null
     /** The first answer of each conversation always opens with the animal's call. */
     private var greetingDue = true
     private var bubbleTimer: Job? = null
 
     init {
         viewModelScope.launch {
-            pet.snapshot.map { it.quiet }.distinctUntilChanged().collect { quiet -> if (quiet) hush() }
+            pet.snapshot.map { it.paused }.distinctUntilChanged().collect { paused -> if (paused) putAway() }
+        }
+        viewModelScope.launch {
+            pet.snapshot.map { it.quiet }.distinctUntilChanged().collect { quiet -> if (quiet) mute() }
         }
         viewModelScope.launch {
             // Turning the AI off puts away everything the assistant had going on.
@@ -131,7 +136,7 @@ class ChatViewModel(
     }
 
     fun openPanel() {
-        if (isQuiet() || !assistantEnabled()) return
+        if (isPaused() || !assistantEnabled()) return
         dismissBubble()
         mutableState.update { it.copy(panelOpen = true) }
         if (!isBusy()) rest()
@@ -209,7 +214,7 @@ class ChatViewModel(
     fun toggleMicrophone() = if (state.value.listening) stopListening() else startListening()
 
     fun startListening() {
-        if (isQuiet() || !assistantEnabled() || state.value.listening || state.value.thinking) return
+        if (isPaused() || !assistantEnabled() || state.value.listening || state.value.thinking) return
         stopTalking()
         dismissBubble()
         // Talking never opens the panel: the pet shows it is listening and answers in a bubble.
@@ -309,8 +314,8 @@ class ChatViewModel(
         val text = if (greetingDue) greeted(reply.text, settings.settings.value.species) else reply.text
         greetingDue = false
         say(text)
-        // An answer that arrives in quiet mode is only kept in the conversation.
-        if (isQuiet()) return rest()
+        // An answer that arrives while paused is only kept in the conversation.
+        if (isPaused()) return rest()
         pet.send(PetInput.Conversation(ConversationPhase.TALKING))
         talking = viewModelScope.launch {
             voice(reply, text)
@@ -325,7 +330,7 @@ class ChatViewModel(
     private suspend fun voice(reply: BrainResult.Reply, text: String) {
         val configured = settings.settings.value
         val parts = spokenParts(text, configured.species)
-        val narrated = reply.speak && configured.voiceEnabled
+        val narrated = reply.speak && configured.voiceEnabled && !isQuiet()
         if (narrated && parts.any { it is SpokenPart.Words }) {
             mutableState.update { it.copy(speaking = true, paused = false) }
             attempt { textToSpeech.speak(parts, configured.voiceName); reply }
@@ -333,7 +338,9 @@ class ChatViewModel(
             return
         }
         coroutineScope {
-            if (parts.any { it is SpokenPart.Call }) launch { play(configured.species) }
+            if (!isQuiet() && parts.any { it is SpokenPart.Call }) {
+                calling = launch { play(configured.species) }
+            }
             if (!narrated) delay(readingTime(text))
         }
     }
@@ -364,7 +371,7 @@ class ChatViewModel(
         val message = ChatMessage(fromUser = false, text)
         mutableState.update { it.copy(messages = it.messages + message) }
         viewModelScope.launch { remember(message) }
-        if (state.value.panelOpen || isQuiet()) return
+        if (state.value.panelOpen || isPaused()) return
         mutableState.update { it.copy(bubble = bubbleFor(text)) }
         bubbleTimer?.cancel()
         bubbleTimer = viewModelScope.launch {
@@ -380,13 +387,21 @@ class ChatViewModel(
 
     /** With the panel closed, a bubble that stays until clicked points to the question waiting there. */
     private fun askForConfirmation() {
-        if (state.value.panelOpen || isQuiet()) return
+        if (state.value.panelOpen || isPaused()) return
         bubbleTimer?.cancel()
         mutableState.update { it.copy(bubble = Bubble(CONFIRMATION_HINT, truncated = true)) }
     }
 
-    /** Quiet mode takes everything off the screen and cuts off whatever can be heard. */
-    private fun hush() {
+    /** Cuts off whatever can be heard, leaving the answer on screen for as long as it takes to read. */
+    private fun mute() {
+        calling?.cancel()
+        if (!state.value.speaking) return
+        stopTalking()
+        rest()
+    }
+
+    /** Takes the assistant off the screen: nothing is heard, shown or listened to. */
+    private fun putAway() {
         stopTalking()
         dismissBubble()
         closePanel()
@@ -395,13 +410,15 @@ class ChatViewModel(
 
     private fun isQuiet() = pet.snapshot.value.quiet
 
+    private fun isPaused() = pet.snapshot.value.paused
+
     private fun assistantEnabled() = settings.settings.value.assistantEnabled
 
     /** An answer still on its way is dropped, which also ends the process asking for it. */
     private fun dismissAssistant() {
         thinking?.cancel()
         mutableState.update { it.copy(thinking = false, pending = null, input = "") }
-        hush()
+        putAway()
     }
 
     private fun cancelListening() {

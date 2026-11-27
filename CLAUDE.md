@@ -69,7 +69,7 @@ Fluxo principal: `DefaultPetRuntime` (`:core:pet`) é o dono do pet vivo. Um tim
 
 - Pet, casinha, comida e balão são `ComposeWindow` do tipo `UTILITY` (viram NSPanel), ajustadas por `MacOverlayWindowStyler`, que as encontra **pelo título** e roda na main queue do AppKit via JNA. `type` precisa ser definido antes de a janela existir.
 - Janela pequena do tamanho do sprite que se move junto com o pet: transparente, sem borda, sempre no topo, **não ativável** (nunca rouba foco), fora do Dock e do Cmd+Tab (`LSUIElement`). Só cresce temporariamente para efeitos/pulo.
-- Modo quieto automático em tela cheia, Não Perturbe e compartilhamento de tela. Quieto (automático ou manual) é para reuniões: nada aparece nem soa e nenhuma ação abre janelas; só o ícone da barra de menus fica, para voltar.
+- Modo quieto (manual, ou automático em tela cheia, Não Perturbe e compartilhamento de tela) só bloqueia sons: chamados, narração e notificações. O pet, o chat e as ações continuam normais. Quem desliga tudo é o "Pausar/ocultar" (`PetSnapshot.paused`): nada aparece, soa ou escuta; só o ícone da barra de menus fica, para voltar.
 - 60fps só enquanto se move; parado, usa o fps do sprite. CPU ~0% em idle. Cursor amostrado a ~20Hz só quando algum comportamento precisa.
 - `InputSensor` usa contadores do `CGEventSource`: sabe quantas teclas, **nunca quais**, e não exige Acessibilidade (o atalho global via Carbon também não). `WatchTyping` nunca cobre o caret nem o texto.
 

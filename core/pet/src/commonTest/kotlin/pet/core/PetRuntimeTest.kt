@@ -169,7 +169,6 @@ class PetRuntimeTest {
         screen.reasons = setOf(QuietReason.FULLSCREEN_APP)
         pass(4)
         assertTrue(pet.snapshot.value.quiet)
-        assertFalse(pet.snapshot.value.isMoving)
         screen.reasons = emptySet()
         pass(4)
         assertFalse(pet.snapshot.value.quiet)
@@ -268,13 +267,37 @@ class PetRuntimeTest {
     }
 
     @Test
-    fun noToysDuringQuietTime() = runTest {
+    fun keepsPlayingDuringQuietTime() = runTest {
         val pet = runtime()
         pet.send(PetInput.StartQuiet)
         pet.send(PetInput.ThrowToy())
-        pet.send(PetInput.Play)
-        assertNull(pet.snapshot.value.toy)
-        assertEquals(BehaviorId.GO_HOME_AND_SLEEP, pet.snapshot.value.behavior)
+        assertEquals(BehaviorId.FETCH, pet.snapshot.value.behavior)
+        assertTrue(pet.snapshot.value.isMoving)
+    }
+
+    @Test
+    fun callingThePetKeepsItMuted() = runTest {
+        val pet = runtime()
+        pet.send(PetInput.StartQuiet)
+        pet.send(PetInput.CallTo(Point(300.0, 200.0)))
+        assertTrue(pet.snapshot.value.quiet)
+        assertTrue(pet.snapshot.value.isMoving)
+    }
+
+    @Test
+    fun pausingStandsStillAndSilentUntilStartedAgain() = runTest {
+        val pet = runtime()
+        pet.start()
+        runCurrent()
+        pet.send(PetInput.CallTo(Point(300.0, 200.0)))
+        pet.stop()
+        assertTrue(pet.snapshot.value.paused)
+        assertFalse(pet.snapshot.value.isMoving)
+        pet.send(PetInput.Stroke)
+        runCurrent()
+        assertTrue(sounds.played.isEmpty())
+        pet.start()
+        assertFalse(pet.snapshot.value.paused)
     }
 
     @Test

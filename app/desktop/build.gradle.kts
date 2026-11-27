@@ -59,7 +59,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "DeskPet"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.1"
             modules("java.net.http", "java.sql", "jdk.unsupported")
             appResourcesRootDir.set(appResources)
             windows {

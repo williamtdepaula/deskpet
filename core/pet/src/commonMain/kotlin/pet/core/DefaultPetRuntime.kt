@@ -96,13 +96,15 @@ class DefaultPetRuntime(
     private var sprint = Animation.RUN
     private var manualQuiet = false
     private var autoQuiet = false
-    /** The user came back by hand, so what is on screen now no longer hides the pet. */
+    /** The user turned the sound back on by hand, so what is on screen now no longer mutes the pet. */
     private var autoQuietDismissed = false
     private var lastKeystrokes: Long? = null
     private var typingUntil: Timestamp? = null
     private var ticks = 0L
     private var weatherFeltAt: Timestamp? = null
     private var lastCallAt: Timestamp? = null
+    private var calling: Job? = null
+    private var paused = false
     private var ticker: Job? = null
     private var settingsWatcher: Job? = null
     private var cursorFollower: Job? = null
@@ -112,6 +114,8 @@ class DefaultPetRuntime(
 
     override fun start() {
         if (ticker != null) return
+        paused = false
+        publish()
         ticker = scope.launch {
             restore()
             while (isActive) {
@@ -128,7 +132,10 @@ class DefaultPetRuntime(
         ticker?.cancel()
         settingsWatcher?.cancel()
         cursorFollower?.cancel()
+        calling?.cancel()
         ticker = null
+        paused = true
+        publish()
         states.save(state)
     }
 
@@ -177,14 +184,13 @@ class DefaultPetRuntime(
                 run(planFor(BehaviorId.GO_HOME_AND_SLEEP, Animation.SLEEP, Effect.ZZZ, MovementGoal.WalkTo(home()), 90.seconds))
             }
             is PetInput.CallTo -> {
-                endQuiet()
                 reaction = null
                 val spot = input.point ?: this.input.cursorPosition() ?: Point(ground.centerX, ground.bottom)
                 run(planFor(BehaviorId.IDLE, Animation.HAPPY, null, MovementGoal.RunTo(spot), 6.seconds))
             }
             PetInput.StartQuiet -> {
                 manualQuiet = true
-                settleAtHome()
+                calling?.cancel()
             }
             PetInput.EndQuiet -> endQuiet()
             PetInput.Play -> if (canPlay()) {
@@ -235,9 +241,9 @@ class DefaultPetRuntime(
         dock = screen.dockArea()
         body = Body(home(), facingRight = settings.settings.value.homeCorner == Corner.LEFT)
         state = state.copy(mood = moodEngine.evaluate(state, emptyList(), now))
-        // Opening in the middle of a meeting must not show or announce anything.
+        // Opening in the middle of a meeting must not make a sound.
         autoQuiet = detectsQuietScreen()
-        if (isQuiet()) settleAtHome() else decide()
+        decide()
         publish()
     }
 
@@ -255,7 +261,7 @@ class DefaultPetRuntime(
         if (ticks % QUIET_EVERY == 0L) updateQuiet()
         val startedTyping = updateTyping(now)
 
-        val busy = dragging || phase != ConversationPhase.IDLE || isQuiet()
+        val busy = dragging || phase != ConversationPhase.IDLE
         if (!busy) {
             when {
                 isTyping() && coversFocusedWindow() -> stepAside()
@@ -319,7 +325,8 @@ class DefaultPetRuntime(
         val cooldown = selector.cooldownFor(next.id, configured.specialEventsFrequency)
         if (cooldown > Duration.ZERO) state = state.copy(cooldowns = state.cooldowns + (next.id to now + cooldown))
         if (next.id == BehaviorId.ASK_FOR_FOOD) {
-            scope.launch { notifier.notify(configured.petName, "Estou com fome! Me dá comida?") }
+            // The system plays a sound of its own with a notification.
+            if (!isQuiet()) scope.launch { notifier.notify(configured.petName, "Estou com fome! Me dá comida?") }
         }
         run(next)
         CALL_CHANCE[next.id]?.let {
@@ -333,14 +340,14 @@ class DefaultPetRuntime(
         if (input.idleTime() < AWAY_AFTER) call(chance, gap, volume)
     }
 
-    /** Lets out the animal's own sound, now and then and never while quiet or talking. */
+    /** Lets out the animal's own sound, now and then and never while quiet, paused or talking. */
     private fun call(chance: Double, gap: Duration, volume: Double = FULL_VOLUME) {
         val configured = settings.settings.value
-        if (!configured.animalSounds || isQuiet() || phase != ConversationPhase.IDLE) return
+        if (!configured.animalSounds || isQuiet() || paused || phase != ConversationPhase.IDLE) return
         val now = clock.now()
         if (lastCallAt?.let { now < it + gap } == true || random.nextDouble() >= chance) return
         lastCallAt = now
-        scope.launch { sounds.play(configured.species, volume) }
+        calling = scope.launch { sounds.play(configured.species, volume) }
     }
 
     private fun run(next: BehaviorPlan) {
@@ -409,7 +416,7 @@ class DefaultPetRuntime(
         body = body.copy(facingRight = !body.facingRight)
     }
 
-    private fun canPlay() = !isQuiet() && !dragging && phase == ConversationPhase.IDLE
+    private fun canPlay() = !dragging && phase == ConversationPhase.IDLE
 
     private fun holdToy(at: Point) {
         if (fetch != Fetch.HELD) {
@@ -545,8 +552,7 @@ class DefaultPetRuntime(
     private fun updateQuiet() {
         val wasQuiet = isQuiet()
         autoQuiet = detectsQuietScreen()
-        if (isQuiet() && !wasQuiet) settleAtHome()
-        if (!isQuiet() && wasQuiet) decide()
+        if (isQuiet() && !wasQuiet) calling?.cancel()
     }
 
     private fun detectsQuietScreen(): Boolean {
@@ -559,13 +565,6 @@ class DefaultPetRuntime(
         if (autoQuiet) autoQuietDismissed = true
         manualQuiet = false
         autoQuiet = false
-    }
-
-    private fun settleAtHome() {
-        dragging = false
-        reaction = null
-        body = Body(home(), facingRight = body.facingRight)
-        run(planFor(BehaviorId.GO_HOME_AND_SLEEP, Animation.SLEEP, Effect.ZZZ, MovementGoal.Stay, 60.seconds))
     }
 
     private fun updateTyping(now: Timestamp): Boolean {
@@ -616,7 +615,7 @@ class DefaultPetRuntime(
     private fun isHeld() = reaction != null || phase != ConversationPhase.IDLE
 
     private fun isMoving(): Boolean =
-        !dragging && !isQuiet() &&
+        !dragging && !paused &&
             (!body.grounded || isToyFlying() || (!isHeld() && (!arrived || shouldJump() || isBusyPlaying())))
 
     private fun isBusyPlaying() = isChasingToy() || plan.id == BehaviorId.CHASE_TAIL
@@ -686,6 +685,7 @@ class DefaultPetRuntime(
             foodY = food?.y ?: ground.bottom,
             foodX = food?.x,
             quiet = isQuiet(),
+            paused = paused,
             isMoving = isMoving(),
             toy = toyOnScreen(),
         )

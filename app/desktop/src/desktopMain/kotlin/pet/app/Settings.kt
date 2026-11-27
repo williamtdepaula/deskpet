@@ -188,7 +188,7 @@ fun SettingsScreen(
                 choice ->
             onChange { it.copy(homeCorner = choice) }
         }
-        Toggle("Modo quieto automático (tela cheia, Não Perturbe, compartilhamento)", settings.autoQuiet) { on ->
+        Toggle("Modo quieto automático, sem sons (tela cheia, Não Perturbe, compartilhamento)", settings.autoQuiet) { on ->
             onChange { it.copy(autoQuiet = on) }
         }
         if (openAtLogin != null) Toggle(if (isWindows) "Abrir ao iniciar o Windows" else "Abrir ao iniciar o Mac", openAtLogin, onOpenAtLogin)
